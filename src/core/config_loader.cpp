@@ -51,6 +51,38 @@ Color derive_highlight(Color base) {
     return Color{lift(base.r), lift(base.g), lift(base.b), base.a};
 }
 
+std::string require_string(const json& obj, const char* key) {
+    if (!obj.at(key).is_string()) {
+        throw std::invalid_argument(std::string("Field '") + key + "' must be a string");
+    }
+    return obj.at(key).get<std::string>();
+}
+
+OverlayAnchor parse_anchor(std::string_view value, bool allow_center) {
+    if (value == "top-left") {
+        return OverlayAnchor::TopLeft;
+    }
+    if (value == "top-center") {
+        return OverlayAnchor::TopCenter;
+    }
+    if (value == "top-right") {
+        return OverlayAnchor::TopRight;
+    }
+    if (value == "bottom-left") {
+        return OverlayAnchor::BottomLeft;
+    }
+    if (value == "bottom-center") {
+        return OverlayAnchor::BottomCenter;
+    }
+    if (value == "bottom-right") {
+        return OverlayAnchor::BottomRight;
+    }
+    if (allow_center && value == "center") {
+        return OverlayAnchor::Center;
+    }
+    throw std::invalid_argument("Unsupported overlay position: " + std::string(value));
+}
+
 } // namespace
 
 std::filesystem::path ConfigLoader::resolve_config_path(const std::filesystem::path& path) {
@@ -292,6 +324,103 @@ RenderConfig ConfigLoader::load_from_string(std::string_view json_text) {
         }
     }
 
+    if (root.contains("overlay")) {
+        const auto& overlay = root.at("overlay");
+        if (!overlay.is_object()) {
+            throw std::invalid_argument("'overlay' must be a JSON object");
+        }
+        if (overlay.contains("title")) {
+            config.overlay.title = require_string(overlay, "title");
+        }
+        if (overlay.contains("artist")) {
+            config.overlay.artist = require_string(overlay, "artist");
+        }
+        if (overlay.contains("font")) {
+            config.overlay.font_path = require_string(overlay, "font");
+        }
+
+        if (overlay.contains("text")) {
+            const auto& text = overlay.at("text");
+            if (!text.is_object()) {
+                throw std::invalid_argument("'overlay.text' must be a JSON object");
+            }
+            if (text.contains("position")) {
+                config.overlay.text_position =
+                    parse_anchor(require_string(text, "position"), false);
+            }
+            if (text.contains("title_size")) {
+                config.overlay.title_size = require_int(text, "title_size");
+            }
+            if (text.contains("artist_size")) {
+                config.overlay.artist_size = require_int(text, "artist_size");
+            }
+            if (text.contains("color")) {
+                config.overlay.text_color = require_color(text, "color");
+            }
+            if (text.contains("artist_color")) {
+                config.overlay.artist_color = require_color(text, "artist_color");
+            }
+            if (text.contains("shadow")) {
+                config.overlay.text_shadow = require_bool(text, "shadow");
+            }
+            if (text.contains("margin")) {
+                config.overlay.text_margin = require_int(text, "margin");
+            }
+        }
+
+        if (overlay.contains("logo")) {
+            const auto& logo = overlay.at("logo");
+            if (!logo.is_object()) {
+                throw std::invalid_argument("'overlay.logo' must be a JSON object");
+            }
+            if (logo.contains("path")) {
+                config.overlay.logo_path = require_string(logo, "path");
+            }
+            if (logo.contains("position")) {
+                config.overlay.logo_position =
+                    parse_anchor(require_string(logo, "position"), true);
+            }
+            if (logo.contains("size")) {
+                config.overlay.logo_size = require_int(logo, "size");
+            }
+            if (logo.contains("opacity")) {
+                config.overlay.logo_opacity = require_float(logo, "opacity");
+            }
+            if (logo.contains("margin")) {
+                config.overlay.logo_margin = require_int(logo, "margin");
+            }
+        }
+
+        if (overlay.contains("progress_bar")) {
+            const auto& bar = overlay.at("progress_bar");
+            if (!bar.is_object()) {
+                throw std::invalid_argument("'overlay.progress_bar' must be a JSON object");
+            }
+            if (bar.contains("enabled")) {
+                config.overlay.progress_bar_enabled = require_bool(bar, "enabled");
+            }
+            if (bar.contains("position")) {
+                const std::string pos = require_string(bar, "position");
+                if (pos == "bottom") {
+                    config.overlay.progress_bar_position = BarPosition::Bottom;
+                } else if (pos == "top") {
+                    config.overlay.progress_bar_position = BarPosition::Top;
+                } else {
+                    throw std::invalid_argument("Unsupported progress_bar position: " + pos);
+                }
+            }
+            if (bar.contains("height")) {
+                config.overlay.progress_bar_height = require_int(bar, "height");
+            }
+            if (bar.contains("color")) {
+                config.overlay.progress_bar_color = require_color(bar, "color");
+            }
+            if (bar.contains("background_color")) {
+                config.overlay.progress_bar_bg_color = require_color(bar, "background_color");
+            }
+        }
+    }
+
     validate(config);
     return config;
 }
@@ -346,6 +475,23 @@ void ConfigLoader::validate(const RenderConfig& config) {
     if (!std::isfinite(config.glow_intensity) || config.glow_intensity < 0.0f ||
         config.glow_intensity > 10.0f) {
         throw std::invalid_argument("glow.intensity must be within [0.0, 10.0]");
+    }
+    const auto& ov = config.overlay;
+    if (ov.title_size < 6 || ov.title_size > 512 || ov.artist_size < 6 || ov.artist_size > 512) {
+        throw std::invalid_argument("Overlay font sizes must be within [6, 512]");
+    }
+    if (ov.text_margin < 0 || ov.text_margin > 2048 || ov.logo_margin < 0 ||
+        ov.logo_margin > 2048) {
+        throw std::invalid_argument("Overlay margins must be within [0, 2048]");
+    }
+    if (ov.logo_size < 8 || ov.logo_size > 4096) {
+        throw std::invalid_argument("overlay.logo.size must be within [8, 4096]");
+    }
+    if (!std::isfinite(ov.logo_opacity) || ov.logo_opacity < 0.0f || ov.logo_opacity > 1.0f) {
+        throw std::invalid_argument("overlay.logo.opacity must be within [0.0, 1.0]");
+    }
+    if (ov.progress_bar_height < 1 || ov.progress_bar_height > 256) {
+        throw std::invalid_argument("overlay.progress_bar.height must be within [1, 256]");
     }
 }
 

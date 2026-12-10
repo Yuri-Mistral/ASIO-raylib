@@ -29,7 +29,14 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE
 )
 
-FetchContent_MakeAvailable(nlohmann_json Catch2 pocketfft)
+FetchContent_Declare(
+    stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG master
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(nlohmann_json Catch2 pocketfft stb)
 
 # Module core
 add_library(asio_core STATIC
@@ -79,14 +86,22 @@ target_compile_options(asio_audio PRIVATE -Wall -Wextra -Wpedantic)
 add_library(asio_render STATIC
     src/render/canvas.cpp
     src/render/circle_renderer.cpp
-    src/render/line_renderer.cpp
-    src/render/post_processor.cpp
     src/render/image_writer.cpp
+    src/render/line_renderer.cpp
+    src/render/overlay_renderer.cpp
+    src/render/post_processor.cpp
+    src/render/stb_impl.cpp
 )
 
 target_include_directories(asio_render
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE
+        src/render
+)
+
+target_include_directories(asio_render SYSTEM PRIVATE
+    ${stb_SOURCE_DIR}
 )
 
 target_link_libraries(asio_render PUBLIC asio_core)

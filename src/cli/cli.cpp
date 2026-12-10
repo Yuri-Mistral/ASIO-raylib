@@ -45,14 +45,19 @@ bool has_image_extension(const std::filesystem::path& path) {
 
 std::string CliParser::usage() {
     return "Usage: asio -i <audio_file> [-o <output>] [-c <config.json>] [--shape circle|line] "
+           "[--title <text>] [--artist <text>] [--logo <image>] [--font <ttf>] [--progress-bar] "
            "[--no-glow] [--draft] [--frame <n> | --time <sec>]\n"
            "\n"
            "Options:\n"
            "  -i, --input <path>     Input audio file (.mp3, .wav, .flac)\n"
-           "  -o, --output <path>    Output file (default: output.mp4, or output.png in "
-           "single-frame mode)\n"
+           "  -o, --output <path>    Output file (default: output.mp4, or output.png in single-frame mode)\n"
            "  -c, --config <path>    JSON configuration file\n"
            "  -s, --shape <type>     Override visual shape (circle or line)\n"
+           "      --title <text>     Overlay track title\n"
+           "      --artist <text>    Overlay artist name\n"
+           "      --logo <path>      Overlay logo image (.png, .jpg)\n"
+           "      --font <path>      TrueType font file (.ttf) for text overlays\n"
+           "      --progress-bar     Enable playback progress bar overlay\n"
            "      --frame <index>    Render a single frame by 0-based index\n"
            "      --time <seconds>   Render a single frame at the given timestamp\n"
            "      --no-glow          Disable glow post-processing\n"
@@ -108,6 +113,16 @@ CliParseResult CliParser::parse(int argc, const char* const* argv) {
             result.options.disable_glow = true;
         } else if (arg == "--draft") {
             result.options.draft = true;
+        } else if (arg == "--title") {
+            result.options.title = std::string(require_value(i, "--title"));
+        } else if (arg == "--artist") {
+            result.options.artist = std::string(require_value(i, "--artist"));
+        } else if (arg == "--logo") {
+            result.options.logo_path = require_value(i, "--logo");
+        } else if (arg == "--font") {
+            result.options.font_path = require_value(i, "--font");
+        } else if (arg == "--progress-bar") {
+            result.options.progress_bar = true;
         } else {
             throw std::invalid_argument("Unknown option: " + std::string(arg));
         }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,6 +29,21 @@ enum class GradientType {
     None,
     Radial,
     Vertical
+};
+
+enum class OverlayAnchor {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    BottomRight,
+    Center
+};
+
+enum class BarPosition {
+    Bottom,
+    Top
 };
 
 struct ImageBuffer {
@@ -72,6 +88,34 @@ struct SpectrumFrame {
     float punch = 0.0f;
 };
 
+struct OverlayConfig {
+    // Texte
+    std::string title;
+    std::string artist;
+    std::string font_path;
+    OverlayAnchor text_position = OverlayAnchor::BottomLeft;
+    int title_size = 44;
+    int artist_size = 28;
+    Color text_color{255, 255, 255, 255};
+    Color artist_color{255, 255, 255, 184};
+    bool text_shadow = true;
+    int text_margin = 48;
+
+    // Logo
+    std::string logo_path;
+    OverlayAnchor logo_position = OverlayAnchor::TopRight;
+    int logo_size = 96;
+    float logo_opacity = 0.90f;
+    int logo_margin = 48;
+
+    // Barre de progression
+    bool progress_bar_enabled = false;
+    BarPosition progress_bar_position = BarPosition::Bottom;
+    int progress_bar_height = 6;
+    std::optional<Color> progress_bar_color;
+    Color progress_bar_bg_color{255, 255, 255, 51};
+};
+
 struct RenderConfig {
     // Vidéo
     int width = 1920;
@@ -105,6 +149,9 @@ struct RenderConfig {
     bool glow_enabled = true;
     int glow_radius = 12;
     float glow_intensity = 0.8f;
+
+    // Incrustations
+    OverlayConfig overlay;
 };
 
 } // namespace asio

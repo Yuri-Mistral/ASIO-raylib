@@ -6,6 +6,7 @@
 #include "asio/render/post_processor.hpp"
 #include "asio/render/renderer.hpp"
 #include "asio/video/video_writer.hpp"
+#include "asio/render/overlay_renderer.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -35,12 +36,35 @@ int main(int argc, char* argv[]) {
         if (opts.disable_glow) {
             config.glow_enabled = false;
         }
+        if (opts.title) {
+            config.overlay.title = *opts.title;
+        }
+        if (opts.artist) {
+            config.overlay.artist = *opts.artist;
+        }
+        if (opts.logo_path) {
+            config.overlay.logo_path = opts.logo_path->string();
+        }
+        if (opts.font_path) {
+            config.overlay.font_path = opts.font_path->string();
+        }
+        if (opts.progress_bar) {
+            config.overlay.progress_bar_enabled = true;
+        }
         if (opts.draft) {
             auto halve_even = [](int dim) -> int { return std::max(2, (dim / 4) * 2); };
             config.width = halve_even(config.width);
             config.height = halve_even(config.height);
             config.line_thickness = std::max(1.0f, config.line_thickness * 0.5f);
             config.glow_enabled = false;
+
+            config.overlay.title_size = std::max(8, config.overlay.title_size / 2);
+            config.overlay.artist_size = std::max(6, config.overlay.artist_size / 2);
+            config.overlay.text_margin /= 2;
+            config.overlay.logo_size = std::max(8, config.overlay.logo_size / 2);
+            config.overlay.logo_margin /= 2;
+            config.overlay.progress_bar_height =
+                std::max(2, config.overlay.progress_bar_height / 2);
         }
         asio::ConfigLoader::validate(config);
 
@@ -60,6 +84,8 @@ int main(int argc, char* argv[]) {
         const auto renderer = asio::create_renderer(config.shape);
         asio::ImageBuffer buffer(config.width, config.height, config.background_color);
         asio::PostProcessor post_processor;
+        asio::OverlayRenderer overlay_renderer(config);
+        post_processor.process(buffer, config);
 
         // 3a. Export d'une image fixe
         if (opts.single_frame) {
@@ -80,10 +106,16 @@ int main(int argc, char* argv[]) {
                 target_idx = std::min(frames.size() - 1, computed);
             }
 
+            const float progress =
+             (frames.size() > 1)
+                 ? static_cast<float>(target_idx) / static_cast<float>(frames.size() - 1)
+                 : 1.0f;
+
             const auto t0 = Clock::now();
             renderer->render(frames[target_idx], config, buffer);
             const auto t1 = Clock::now();
             post_processor.process(buffer, config);
+            overlay_renderer.render(buffer, progress);
             const auto t2 = Clock::now();
             asio::ImageWriter::write(opts.output_path, buffer);
             const auto t3 = Clock::now();
@@ -116,20 +148,30 @@ int main(int argc, char* argv[]) {
 
         double render_ms = 0.0;
         double glow_ms = 0.0;
+        double overlay_ms = 0.0;
         double encode_ms = 0.0;
 
-        for (const auto& frame : frames) {
+        const float denom =
+            (frames.size() > 1) ? static_cast<float>(frames.size() - 1) : 1.0f;
+
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            const float progress =
+                (frames.size() > 1) ? static_cast<float>(i) / denom : 1.0f;
+
             const auto t0 = Clock::now();
-            renderer->render(frame, config, buffer);
+            renderer->render(frames[i], config, buffer);
             const auto t1 = Clock::now();
             post_processor.process(buffer, config);
             const auto t2 = Clock::now();
-            writer.write_frame(buffer);
+            overlay_renderer.render(buffer, progress);
             const auto t3 = Clock::now();
+            writer.write_frame(buffer);
+            const auto t4 = Clock::now();
 
             render_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
             glow_ms += std::chrono::duration<double, std::milli>(t2 - t1).count();
-            encode_ms += std::chrono::duration<double, std::milli>(t3 - t2).count();
+            overlay_ms += std::chrono::duration<double, std::milli>(t3 - t2).count();
+            encode_ms += std::chrono::duration<double, std::milli>(t4 - t3).count();
         }
         writer.close();
         const auto t_render_1 = Clock::now();
@@ -150,6 +192,7 @@ int main(int argc, char* argv[]) {
                   << "  FFT analysis : " << fft_ms << " ms\n"
                   << "  Shape render : " << render_ms << " ms\n"
                   << "  Glow effect  : " << glow_ms << " ms\n"
+                  << "  Overlay      : " << overlay_ms << " ms\n"
                   << "  Video encode : " << encode_ms << " ms\n"
                   << "  Total        : " << total_ms << " ms (" << realtime_ratio
                   << "x realtime)\n";
