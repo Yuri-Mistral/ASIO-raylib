@@ -256,15 +256,23 @@ cpack --config build/CPackConfig.cmake -B dist
 ### Syntaxe de la ligne de commande
 
 ```bash
-./build/asio -i <fichier_audio> [-o <sortie>] [-c <config.json>] [-s circle|line] [--frame <index> | --time <sec>] [--no-glow] [--draft]
+./build/asio -i <fichier_audio> [-o <sortie>] [-c <config.json>] [-s circle|line] \
+  [--title <texte>] [--artist <texte>] [--logo <image>] [--font <ttf>] [--progress-bar] \
+  [--frame <index> | --time <sec>] [--no-glow] [--draft]
+
 ```
 
 | Option | Forme longue | Description | Valeur par défaut |
 | --- | --- | --- | --- |
 | `-i <chemin>` | `--input <chemin>` | Fichier audio en entrée (obligatoire) | — |
 | `-o <chemin>` | `--output <chemin>` | Chemin du fichier généré (`.mp4`, `.png`, `.jpg`, `.webp`) | `output.mp4` (ou `output.png` en mode image) |
-| `-c <chemin>` | `--config <chemin>` | Fichier de configuration JSON | Valeurs internes |
+| `-c <chemin>` | `--config <chemin>` | Fichier de configuration JSON ou nom de préréglage | Valeurs internes |
 | `-s <forme>` | `--shape <forme>` | Force la forme visuelle (`circle` ou `line`) | Selon JSON (`circle`) |
+| — | `--title <texte>` | Incruste le titre du morceau | — |
+| — | `--artist <texte>` | Incruste le nom de l'artiste | — |
+| — | `--logo <chemin>` | Incruste un logo (`.png`, `.jpg`) | — |
+| — | `--font <chemin>` | Police TrueType (`.ttf`) utilisée pour les textes | Police système |
+| — | `--progress-bar` | Affiche une barre de progression de lecture | Désactivée |
 | — | `--frame <index>` | Exporte uniquement la frame d'index donné (base 0) | — |
 | — | `--time <secondes>` | Exporte uniquement la frame correspondant à l'instant donné | — |
 | — | `--no-glow` | Désactive le post-traitement lumineux | Activé |
@@ -339,6 +347,33 @@ Lorsqu'un nom court est passé à `-c` (par exemple `-c bass_boost` ou `-c bass_
 | `line_thickness` | `float` | Épaisseur du liseré de crête en pixels. | `4.0` |
 | `amplitude` | `float` | Multiplicateur de hauteur des pics spectraux. | `1.0` |
 | `glow` | `object` | Paramètres du halo (`enabled`, `radius`, `intensity`). | Activé (`12`, `0.8`) |
+
+#### Paramètres de la section `overlay` du JSON
+
+Les incrustations sont dessinées après le halo lumineux (`glow`) afin de préserver la netteté du texte, du logo et de la barre de progression.
+
+| Clé | Type | Description | Défaut |
+| :--- | :--- | :--- | :--- |
+| `title` | `string` | Titre du morceau (UTF-8 supporté). | `""` |
+| `artist` | `string` | Nom de l'artiste affiché sous le titre. | `""` |
+| `font` | `string` | Chemin vers une police TrueType (`.ttf`). | Police système sans-serif |
+| `text.position` | `string` | Ancrage du bloc texte (`top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, `bottom-right`). | `"bottom-left"` |
+| `text.title_size` | `int` | Taille de police du titre en pixels (`6` à `512`). | `44` |
+| `text.artist_size` | `int` | Taille de police de l'artiste en pixels (`6` à `512`). | `28` |
+| `text.color` | `string` | Couleur hexadécimale du titre. | `"#FFFFFF"` |
+| `text.artist_color` | `string` | Couleur hexadécimale de l'artiste. | `"#FFFFFFB8"` |
+| `text.shadow` | `bool` | Active l'ombre portée sous le texte. | `true` |
+| `text.margin` | `int` | Marge intérieure depuis les bords en pixels. | `48` |
+| `logo.path` | `string` | Chemin vers une image logo (`.png`, `.jpg`). | `""` |
+| `logo.position` | `string` | Ancrage du logo (`top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, `bottom-right`, `center`). | `"top-right"` |
+| `logo.size` | `int` | Dimension maximale du logo en pixels (proportions conservées). | `96` |
+| `logo.opacity` | `float` | Opacité du logo entre `0.0` et `1.0`. | `0.9` |
+| `logo.margin` | `int` | Marge intérieure du logo en pixels. | `48` |
+| `progress_bar.enabled` | `bool` | Active l'affichage de la barre de progression. | `false` |
+| `progress_bar.position` | `string` | Emplacement de la barre (`"bottom"` ou `"top"`). | `"bottom"` |
+| `progress_bar.height` | `int` | Épaisseur de la barre en pixels (`1` à `256`). | `6` |
+| `progress_bar.color` | `string` | Couleur hexadécimale de la progression. | `visual.colors.low` |
+| `progress_bar.background_color` | `string` | Couleur hexadécimale de l'arrière-plan de la barre. | `"#FFFFFF33"` |
 
 #### Exemple de configuration
 

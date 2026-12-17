@@ -9,6 +9,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 - Option `--draft` en ligne de commande pour générer rapidement des prévisualisations en demi-résolution sans effet de lueur.
 - Résolution automatique des préréglages par nom court (`-c bass_boost`) depuis les répertoires locaux, utilisateur (`~/.config/asio/`) et d'installation, accompagnée d'une cible CMake `reinstall`.
 - Paramètres géométriques et chromatiques configurables dans la section `visual` : nombre de pics (`spikes`), vitesse de rotation continue (`rotation_speed`) et dégradés internes radiaux ou verticaux (`gradient`).
+- Incrustations configurables (titre, artiste avec police TrueType UTF-8, logo redimensionné et barre de progression) via la section `overlay` du JSON et les options CLI (`--title`, `--artist`, `--logo`, `--font`, `--progress-bar`).
 
 ### Modifié
 - Réutilisation des tampons de travail et du noyau gaussien dans `PostProcessor` entre les frames afin d'éviter les allocations dynamiques répétées.
