@@ -13,9 +13,19 @@ ASIO analyse le contenu fréquentiel d'un fichier audio (MP3, WAV, FLAC) image p
 
 ---
 
+## Visualiseur temps réel avec raylib (C)
+
+Ce dépôt contient aussi un **visualiseur spectral temps réel en C avec raylib** dans [`visualizer/`](visualizer/) : fenêtre raylib + lecture du même fichier WAV + FFT maison (fenêtre de 2048 échantillons, échelle logarithmique, 96 barres). Voir [`visualizer/README.md`](visualizer/README.md) pour la compilation et l'utilisation.
+
+- **Zéro donnée ajoutée** : parseur WAV minimal et FFT radix-2 écrits directement dans `visualizer.c`, aucun fichier binaire embarqué.
+- **Prêt pour CUDA** : le DSP est du C pur sur des tableaux de `float` — pour une future optimisation GPU, il suffit de remplacer `fft()` par cuFFT.
+
+---
+
 ## Sommaire
 
 - [Aperçu visuel](#aperçu-visuel)
+- [Visualiseur temps réel avec raylib (C)](#visualiseur-temps-réel-avec-raylib-c)
 - [Présentation du projet](#présentation-du-projet)
 - [Fonctionnalités](#fonctionnalités)
 - [Spécifications techniques](#spécifications-techniques)
