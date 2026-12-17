@@ -110,6 +110,28 @@ static int wav_load(const char *path, WavData *out) {
     fclose(f);
     int ok = wav_parse(buf, (size_t)size, out);
     free(buf);
+    if (ok) return 1;
+
+    /* Fallback: not a PCM WAV (e.g. MP3/FLAC) — decode via ffmpeg (same
+     * dependency as ASIO itself) into a temp WAV, then parse that. */
+    const char *tmp = "asio_visualizer_tmp.wav";
+    char cmd[1200];
+    snprintf(cmd, sizeof cmd,
+             "ffmpeg -y -loglevel error -i \"%s\" -ac 1 -ar 44100 -f wav \"%s\"", path, tmp);
+    if (system(cmd) == 0) {
+        FILE *g = fopen(tmp, "rb");
+        if (g) {
+            fseek(g, 0, SEEK_END);
+            long s2 = ftell(g);
+            fseek(g, 0, SEEK_SET);
+            unsigned char *b2 = (unsigned char *)malloc((size_t)s2);
+            if (b2 && fread(b2, 1, (size_t)s2, g) == (size_t)s2)
+                ok = wav_parse(b2, (size_t)s2, out);
+            free(b2);
+            fclose(g);
+        }
+        remove(tmp);
+    }
     return ok;
 }
 

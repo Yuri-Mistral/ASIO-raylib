@@ -6,7 +6,7 @@ mais rendu en direct à l'écran au lieu d'encoder une vidéo MP4.
 
 ## Principe
 
-1. Le fichier audio (WAV PCM 8/16 bits) est décodé en mémoire par un **parseur WAV minimal** écrit dans `visualizer.c` — aucune bibliothèque externe embarquée, aucun fichier binaire ajouté au dépôt.
+1. Le fichier audio est décodé en mémoire par un **parseur WAV minimal** écrit dans `visualizer.c` (WAV PCM 8/16 bits direct). Les autres formats (MP3, FLAC…) passent par un **fallback FFmpeg** (même dépendance qu'ASIO) qui convertit en WAV temporaire — aucune bibliothèque externe embarquée, aucun fichier binaire ajouté au dépôt.
 2. raylib joue le même fichier (`LoadMusicStream` + `UpdateMusicStream` à chaque frame).
 3. À chaque frame, une fenêtre de 2048 échantillons centrée sur `GetMusicTimePlayed()` est analysée : fenêtrage de Hann → **FFT radix-2 maison** → 96 barres en échelle logarithmique (30 Hz – 16 kHz), normalisées en dB.
 4. Lissage attaque rapide / relâchement lent, puis dessin des barres avec `DrawRectangle` (halo factice en alpha derrière chaque barre).
@@ -24,7 +24,7 @@ gcc visualizer.c -o visualizer.exe -I<raylib>/src <raylib>/src/libraylib.a -lope
 ## Utilisation
 
 ```bash
-./visualizer musique.wav      # n'importe quel WAV PCM (mono/stéréo, 8/16 bits)
+./visualizer musique.wav      # WAV PCM direct ; MP3/FLAC OK si ffmpeg est dans le PATH
 ```
 
 ESC pour quitter.
