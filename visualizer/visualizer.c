@@ -195,7 +195,9 @@ int main(int argc, char **argv) {
     SetTargetFPS(60);
 
     Music music = LoadMusicStream(path);       /* raylib plays the same file */
-    if (!IsMusicStreamValid(music)) {
+    /* Portability note: raylib <= 5.0 had IsMusicStreamValid(), raylib >= 5.5
+     * renamed it to IsAudioStreamValid(). frameCount == 0 works on all versions. */
+    if (music.frameCount == 0) {
         fprintf(stderr, "raylib could not open '%s' for playback.\n", path);
         CloseAudioDevice();
         CloseWindow();
