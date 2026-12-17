@@ -3,6 +3,8 @@
 #include "asio/render/line_renderer.hpp"
 #include "asio/render/post_processor.hpp"
 #include "asio/render/renderer.hpp"
+#include "asio/render/image_writer.hpp"
+#include "asio/render/overlay_renderer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -247,4 +249,68 @@ TEST_CASE("LineRenderer applies vertical gradient across stacked bands", "[rende
     const asio::Color upper_low_px = buf.get_pixel(80, 128);
     REQUIRE(bottom_px.r > bottom_px.b);
     REQUIRE(upper_low_px.b > bottom_px.b);
+}
+
+TEST_CASE("OverlayRenderer draws progress bar, text and logo", "[render][overlay]") {
+    asio::RenderConfig config;
+    config.width = 240;
+    config.height = 160;
+    config.background_color = asio::Color{0, 0, 0, 255};
+
+    SECTION("Progress bar fills proportionally to playback progress") {
+        config.overlay.progress_bar_enabled = true;
+        config.overlay.progress_bar_position = asio::BarPosition::Bottom;
+        config.overlay.progress_bar_height = 4;
+        config.overlay.progress_bar_color = asio::Color{255, 0, 0, 255};
+        config.overlay.progress_bar_bg_color = asio::Color{40, 40, 40, 255};
+
+        asio::OverlayRenderer overlay(config);
+        asio::ImageBuffer buf(config.width, config.height, config.background_color);
+        overlay.render(buf, 0.5f);
+
+        // Moitié gauche remplie en rouge, moitié droite sur la couleur de piste
+        const asio::Color left_px = buf.get_pixel(60, 158);
+        const asio::Color right_px = buf.get_pixel(180, 158);
+        REQUIRE(left_px.r > 200);
+        REQUIRE(left_px.g == 0);
+        REQUIRE(right_px.r == right_px.g);
+        REQUIRE(right_px.r > 0);
+    }
+
+    SECTION("Title and artist text modify pixels near configured anchor") {
+        config.overlay.title = "TRACK";
+        config.overlay.artist = "ARTIST";
+        config.overlay.text_position = asio::OverlayAnchor::BottomLeft;
+        config.overlay.text_margin = 16;
+        config.overlay.title_size = 24;
+        config.overlay.artist_size = 16;
+
+        asio::OverlayRenderer overlay(config);
+        asio::ImageBuffer buf(config.width, config.height, config.background_color);
+        const auto untouched = buf.pixels;
+        overlay.render(buf, 0.0f);
+
+        REQUIRE(buf.pixels != untouched);
+    }
+
+    SECTION("Logo image is loaded, resized and blended at anchor") {
+        const auto tmp_logo = std::filesystem::temp_directory_path() / "asio_test_logo.png";
+        asio::ImageBuffer logo_src(16, 16, asio::Color{0, 255, 0, 255});
+        asio::ImageWriter::write(tmp_logo, logo_src);
+
+        config.overlay.logo_path = tmp_logo.string();
+        config.overlay.logo_position = asio::OverlayAnchor::Center;
+        config.overlay.logo_size = 20;
+        config.overlay.logo_opacity = 1.0f;
+
+        asio::OverlayRenderer overlay(config);
+        asio::ImageBuffer buf(config.width, config.height, config.background_color);
+        overlay.render(buf, 0.0f);
+
+        std::filesystem::remove(tmp_logo);
+
+        const asio::Color center_px = buf.get_pixel(config.width / 2, config.height / 2);
+        REQUIRE(center_px.g > 200);
+        REQUIRE(center_px.r == 0);
+    }
 }

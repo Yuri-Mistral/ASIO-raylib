@@ -78,3 +78,37 @@ TEST_CASE("CliParser rejects missing or invalid arguments", "[cli]") {
         asio::CliParser::parse(static_cast<int>(unknown_flag.size()), unknown_flag.data()),
         std::invalid_argument);
 }
+
+TEST_CASE("CliParser parses overlay flags and rejects missing overlay values", "[cli][overlay]") {
+    const std::vector<const char*> args = {"asio",
+                                           "-i",
+                                           "track.mp3",
+                                           "--title",
+                                           "Solar Drift",
+                                           "--artist",
+                                           "Nadia",
+                                           "--logo",
+                                           "logo.png",
+                                           "--font",
+                                           "font.ttf",
+                                           "--progress-bar"};
+
+    const auto res = asio::CliParser::parse(static_cast<int>(args.size()), args.data());
+    REQUIRE(res.options.title == "Solar Drift");
+    REQUIRE(res.options.artist == "Nadia");
+    REQUIRE(res.options.logo_path.has_value());
+    REQUIRE(*res.options.logo_path == "logo.png");
+    REQUIRE(res.options.font_path.has_value());
+    REQUIRE(*res.options.font_path == "font.ttf");
+    REQUIRE(res.options.progress_bar);
+
+    const std::vector<const char*> missing_title = {"asio", "-i", "track.mp3", "--title"};
+    REQUIRE_THROWS_AS(
+        asio::CliParser::parse(static_cast<int>(missing_title.size()), missing_title.data()),
+        std::invalid_argument);
+
+    const std::vector<const char*> missing_logo = {"asio", "-i", "track.mp3", "--logo"};
+    REQUIRE_THROWS_AS(
+        asio::CliParser::parse(static_cast<int>(missing_logo.size()), missing_logo.data()),
+        std::invalid_argument);
+}

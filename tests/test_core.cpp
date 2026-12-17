@@ -210,3 +210,85 @@ TEST_CASE("ConfigLoader parses spikes, rotation_speed and gradients", "[core][co
             std::invalid_argument);
     }
 }
+
+TEST_CASE("ConfigLoader parses and validates overlay settings", "[core][config][overlay]") {
+    SECTION("Valid text, logo and progress_bar fields") {
+        const std::string json = R"({
+            "overlay": {
+                "title": "Midnight Pulse",
+                "artist": "ASIO",
+                "font": "fonts/custom.ttf",
+                "text": {
+                    "position": "top-center",
+                    "title_size": 52,
+                    "artist_size": 30,
+                    "color": "#FFEEDD",
+                    "artist_color": "#AABBCC80",
+                    "shadow": false,
+                    "margin": 64
+                },
+                "logo": {
+                    "path": "assets/logo.png",
+                    "position": "center",
+                    "size": 140,
+                    "opacity": 0.75,
+                    "margin": 32
+                },
+                "progress_bar": {
+                    "enabled": true,
+                    "position": "top",
+                    "height": 8,
+                    "color": "#00FFAA",
+                    "background_color": "#11223344"
+                }
+            }
+        })";
+
+        const asio::RenderConfig cfg = asio::ConfigLoader::load_from_string(json);
+        REQUIRE(cfg.overlay.title == "Midnight Pulse");
+        REQUIRE(cfg.overlay.artist == "ASIO");
+        REQUIRE(cfg.overlay.font_path == "fonts/custom.ttf");
+        REQUIRE(cfg.overlay.text_position == asio::OverlayAnchor::TopCenter);
+        REQUIRE(cfg.overlay.title_size == 52);
+        REQUIRE(cfg.overlay.artist_size == 30);
+        REQUIRE(cfg.overlay.text_color == asio::Color{0xFF, 0xEE, 0xDD, 255});
+        REQUIRE(cfg.overlay.artist_color == asio::Color{0xAA, 0xBB, 0xCC, 0x80});
+        REQUIRE_FALSE(cfg.overlay.text_shadow);
+        REQUIRE(cfg.overlay.text_margin == 64);
+
+        REQUIRE(cfg.overlay.logo_path == "assets/logo.png");
+        REQUIRE(cfg.overlay.logo_position == asio::OverlayAnchor::Center);
+        REQUIRE(cfg.overlay.logo_size == 140);
+        REQUIRE_THAT(cfg.overlay.logo_opacity, Catch::Matchers::WithinAbs(0.75f, 1e-5f));
+        REQUIRE(cfg.overlay.logo_margin == 32);
+
+        REQUIRE(cfg.overlay.progress_bar_enabled);
+        REQUIRE(cfg.overlay.progress_bar_position == asio::BarPosition::Top);
+        REQUIRE(cfg.overlay.progress_bar_height == 8);
+        REQUIRE(cfg.overlay.progress_bar_color.has_value());
+        REQUIRE(*cfg.overlay.progress_bar_color == asio::Color{0x00, 0xFF, 0xAA, 255});
+        REQUIRE(cfg.overlay.progress_bar_bg_color == asio::Color{0x11, 0x22, 0x33, 0x44});
+    }
+
+    SECTION("Invalid overlay positions or out-of-range values throw") {
+        // "center" est réservé au logo et interdit pour le texte
+        REQUIRE_THROWS_AS(
+            asio::ConfigLoader::load_from_string(R"({"overlay":{"text":{"position":"center"}}})"),
+            std::invalid_argument);
+        REQUIRE_THROWS_AS(
+            asio::ConfigLoader::load_from_string(R"({"overlay":{"text":{"title_size":4}}})"),
+            std::invalid_argument);
+        REQUIRE_THROWS_AS(
+            asio::ConfigLoader::load_from_string(R"({"overlay":{"logo":{"opacity":1.5}}})"),
+            std::invalid_argument);
+        REQUIRE_THROWS_AS(
+            asio::ConfigLoader::load_from_string(R"({"overlay":{"logo":{"size":4}}})"),
+            std::invalid_argument);
+        REQUIRE_THROWS_AS(asio::ConfigLoader::load_from_string(
+                              R"({"overlay":{"progress_bar":{"position":"left"}}})"),
+                          std::invalid_argument);
+        REQUIRE_THROWS_AS(
+            asio::ConfigLoader::load_from_string(R"({"overlay":{"progress_bar":{"height":0}}})"),
+            std::invalid_argument);
+    }
+}
